@@ -1,45 +1,31 @@
 package com.mustafaqasimov.fitforge.entity.entities;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.mustafaqasimov.fitforge.entity.base.BaseEntity;
-import com.mustafaqasimov.fitforge.enums.WeightUnit;
+import com.mustafaqasimov.fitforge.enums.Role;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import lombok.experimental.FieldDefaults;
-import lombok.experimental.SuperBuilder;
-
-import java.time.ZoneId;
 
 @Entity
+@Table(name = "users")
+@SuperBuilder
 @Getter
 @Setter
-@AllArgsConstructor
-@NoArgsConstructor
-@SuperBuilder
-@FieldDefaults(level = lombok.AccessLevel.PRIVATE)
-@Table(name = "users")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class User extends BaseEntity {
 
-    @Column(name = "user_name", unique = true, nullable = false)
+    @Column(name = "user_name", nullable = false, length = 50)
     String userName;
 
-    @Column(name = "email", unique = true, nullable = false)
+    @Column(nullable = false)
     String email;
 
-    @Column(name = "password", nullable = false)
-    @JsonIgnore
+    @Setter
+    @Column(name = "password", nullable = false, length = 100)
     String password;
 
-    @Column(name = "timezone", nullable = false, length = 64)
-    ZoneId timezone = ZoneId.of("UTC");
-
     @Enumerated(EnumType.STRING)
-    @Column(name = "weight_unit", nullable = false, length = 2)
-    WeightUnit weightUnit = WeightUnit.KG;
-
-    @Column(name = "weekly_goal", nullable = false)
-    int weeklyGoal = 3;
+    @Column(nullable = false, length = 10)
+    Role role = Role.USER;
 }
