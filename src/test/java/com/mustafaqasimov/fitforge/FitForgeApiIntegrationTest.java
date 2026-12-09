@@ -235,5 +235,11 @@ class FitForgeApiIntegrationTest {
                         .header("Authorization", "Bearer " + token2))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // 13. Swagger / OpenAPI docs accessible without auth
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("FitForge Backend API"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists());
     }
 }

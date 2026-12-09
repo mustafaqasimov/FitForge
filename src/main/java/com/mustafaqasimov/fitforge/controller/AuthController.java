@@ -5,6 +5,14 @@ import com.mustafaqasimov.fitforge.dto.request.RefreshTokenRequest;
 import com.mustafaqasimov.fitforge.dto.request.RegisterRequest;
 import com.mustafaqasimov.fitforge.dto.response.AuthResponse;
 import com.mustafaqasimov.fitforge.dto.response.AuthResult;
+import com.mustafaqasimov.fitforge.dto.response.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.mustafaqasimov.fitforge.service.interfaces.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
+@Tag(name = "Authentication", description = "User registration, login, JWT refresh token rotation, and logout")
 public class AuthController {
 
     private static final String REFRESH_COOKIE_NAME = "refresh_token";
@@ -25,6 +34,20 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/register")
+    @SecurityRequirements
+    @Operation(
+            summary = "Register a new user",
+            description = "Creates a new active user account, returns a JWT access token, and sets an HttpOnly refresh_token cookie."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "User registered successfully"),
+            @ApiResponse(responseCode = "400", description = "Validation error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Email already registered",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "429", description = "Too many authentication attempts",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         AuthResult result = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -33,6 +56,20 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @SecurityRequirements
+    @Operation(
+            summary = "Authenticate user",
+            description = "Validates email and password, returns a JWT access token, and sets an HttpOnly refresh_token cookie."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Login successful"),
+            @ApiResponse(responseCode = "400", description = "Validation error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "429", description = "Too many authentication attempts",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResult result = authService.login(request);
         return ResponseEntity.ok()
@@ -41,6 +78,16 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @SecurityRequirements
+    @Operation(
+            summary = "Refresh access token",
+            description = "Rotates the refresh token (read from the HttpOnly refresh_token cookie or optional request body) and issues a new access token."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Token refreshed successfully"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired, or revoked refresh token",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<AuthResponse> refresh(
             @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String cookieToken,
             @RequestBody(required = false) RefreshTokenRequest body) {
@@ -54,6 +101,15 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @Operation(
+            summary = "Logout user",
+            description = "Revokes the current refresh token family and clears the refresh_token cookie."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Logged out successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     public ResponseEntity<Void> logout(
             @AuthenticationPrincipal Long userId,
             @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String cookieToken,
