@@ -5,13 +5,13 @@ import com.mustafaqasimov.fitforge.dto.request.MacroLogRequest;
 import com.mustafaqasimov.fitforge.dto.request.WaterLogRequest;
 import com.mustafaqasimov.fitforge.dto.response.BodyWeightHistoryResponse;
 import com.mustafaqasimov.fitforge.dto.response.DailyNutritionResponse;
-import com.mustafaqasimov.fitforge.dto.response.UserProfileResponse;
 import com.mustafaqasimov.fitforge.dto.response.WaterResponse;
 import com.mustafaqasimov.fitforge.entity.entities.BodyWeightLog;
 import com.mustafaqasimov.fitforge.entity.entities.DailyNutritionLog;
 import com.mustafaqasimov.fitforge.entity.entities.User;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
+import com.mustafaqasimov.fitforge.mapper.NutritionAndBodyMapper;
 import com.mustafaqasimov.fitforge.repository.BodyWeightLogRepository;
 import com.mustafaqasimov.fitforge.repository.DailyNutritionLogRepository;
 import com.mustafaqasimov.fitforge.repository.UserRepository;
@@ -33,6 +33,7 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
     private final DailyNutritionLogRepository nutritionRepository;
     private final BodyWeightLogRepository bodyWeightRepository;
     private final UserRepository userRepository;
+    private final NutritionAndBodyMapper nutritionAndBodyMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -51,7 +52,7 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
                         .activeStatus(ActiveStatus.ACTIVE)
                         .build());
 
-        return toNutritionResponse(user, log);
+        return nutritionAndBodyMapper.toDailyNutritionResponse(log, user);
     }
 
     @Override
@@ -65,7 +66,7 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
         log.setCarbsG(log.getCarbsG() + (request.getCarbsG() != null ? request.getCarbsG() : 0));
         log.setFatsG(log.getFatsG() + (request.getFatsG() != null ? request.getFatsG() : 0));
 
-        return toNutritionResponse(user, nutritionRepository.save(log));
+        return nutritionAndBodyMapper.toDailyNutritionResponse(nutritionRepository.save(log), user);
     }
 
     @Override
@@ -96,15 +97,9 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
         int clampedWeeks = Math.max(1, Math.min(weeks, 52));
         Instant after = Instant.now().minus(clampedWeeks * 7L, ChronoUnit.DAYS);
 
-        List<BodyWeightHistoryResponse.BodyWeightEntry> entries = bodyWeightRepository
-                .findByUserIdAndRecordedAtAfterOrderByRecordedAtAsc(userId, after)
-                .stream()
-                .map(w -> BodyWeightHistoryResponse.BodyWeightEntry.builder()
-                        .id(w.getId())
-                        .weightKg(w.getWeightKg())
-                        .recordedAt(w.getRecordedAt())
-                        .build())
-                .toList();
+        List<BodyWeightHistoryResponse.BodyWeightEntry> entries = nutritionAndBodyMapper.toBodyWeightEntries(
+                bodyWeightRepository.findByUserIdAndRecordedAtAfterOrderByRecordedAtAsc(userId, after)
+        );
 
         return BodyWeightHistoryResponse.builder()
                 .weeks(clampedWeeks)
@@ -123,11 +118,7 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
                 .activeStatus(ActiveStatus.ACTIVE)
                 .build());
 
-        return BodyWeightHistoryResponse.BodyWeightEntry.builder()
-                .id(saved.getId())
-                .weightKg(saved.getWeightKg())
-                .recordedAt(saved.getRecordedAt())
-                .build();
+        return nutritionAndBodyMapper.toBodyWeightEntry(saved);
     }
 
     private User getActiveUser(Long userId) {
@@ -146,24 +137,5 @@ public class NutritionAndBodyServiceImpl implements NutritionAndBodyService {
                         .waterMl(0)
                         .activeStatus(ActiveStatus.ACTIVE)
                         .build());
-    }
-
-    private DailyNutritionResponse toNutritionResponse(User user, DailyNutritionLog log) {
-        int calories = (log.getProteinG() * 4) + (log.getCarbsG() * 4) + (log.getFatsG() * 9);
-        return DailyNutritionResponse.builder()
-                .date(log.getLogDate())
-                .proteinG(log.getProteinG())
-                .carbsG(log.getCarbsG())
-                .fatsG(log.getFatsG())
-                .calories(calories)
-                .waterMl(log.getWaterMl())
-                .targets(UserProfileResponse.DailyTargets.builder()
-                        .calories(user.getTargetCalories())
-                        .proteinG(user.getTargetProteinG())
-                        .carbsG(user.getTargetCarbsG())
-                        .fatsG(user.getTargetFatsG())
-                        .waterMl(user.getTargetWaterMl())
-                        .build())
-                .build();
     }
 }

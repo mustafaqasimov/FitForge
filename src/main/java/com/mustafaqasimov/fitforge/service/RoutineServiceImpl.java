@@ -10,6 +10,7 @@ import com.mustafaqasimov.fitforge.entity.entities.User;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
 import com.mustafaqasimov.fitforge.exception.error.UnauthorizedException;
+import com.mustafaqasimov.fitforge.mapper.RoutineMapper;
 import com.mustafaqasimov.fitforge.repository.ExerciseRepository;
 import com.mustafaqasimov.fitforge.repository.RoutineRepository;
 import com.mustafaqasimov.fitforge.repository.UserRepository;
@@ -27,6 +28,7 @@ public class RoutineServiceImpl implements RoutineService {
     private final ExerciseRepository exerciseRepository;
     private final RoutineRepository routineRepository;
     private final UserRepository userRepository;
+    private final RoutineMapper routineMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,19 +37,9 @@ public class RoutineServiceImpl implements RoutineService {
         String normEquipment = normalizeFilter(equipment);
         String normQuery = normalizeFilter(q);
 
-        List<ExerciseListResponse.ExerciseItem> items = exerciseRepository
-                .search(ActiveStatus.ACTIVE, normMuscle, normEquipment, normQuery)
-                .stream()
-                .map(ex -> ExerciseListResponse.ExerciseItem.builder()
-                        .id(ex.getId())
-                        .slug(ex.getSlug())
-                        .name(ex.getName())
-                        .muscleGroup(ex.getMuscleGroup())
-                        .equipment(ex.getEquipment())
-                        .difficulty(ex.getDifficulty())
-                        .primaryCue(ex.getPrimaryCue())
-                        .build())
-                .toList();
+        List<ExerciseListResponse.ExerciseItem> items = routineMapper.toExerciseItems(
+                exerciseRepository.search(ActiveStatus.ACTIVE, normMuscle, normEquipment, normQuery)
+        );
 
         return ExerciseListResponse.builder()
                 .items(items)
@@ -60,7 +52,7 @@ public class RoutineServiceImpl implements RoutineService {
     public List<RoutineResponse> listUserRoutines(Long userId) {
         return routineRepository.findByUserIdAndActiveStatusOrderByCreatedAtDesc(userId, ActiveStatus.ACTIVE)
                 .stream()
-                .map(this::toResponse)
+                .map(routineMapper::toRoutineResponse)
                 .toList();
     }
 
@@ -81,7 +73,7 @@ public class RoutineServiceImpl implements RoutineService {
                 .build();
 
         populateExercises(routine, request.getExercises());
-        return toResponse(routineRepository.save(routine));
+        return routineMapper.toRoutineResponse(routineRepository.save(routine));
     }
 
     @Override
@@ -102,7 +94,7 @@ public class RoutineServiceImpl implements RoutineService {
         routine.getExercises().clear();
         populateExercises(routine, request.getExercises());
 
-        return toResponse(routineRepository.save(routine));
+        return routineMapper.toRoutineResponse(routineRepository.save(routine));
     }
 
     @Override
@@ -145,33 +137,5 @@ public class RoutineServiceImpl implements RoutineService {
 
     private String normalizeFilter(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
-    }
-
-    private RoutineResponse toResponse(Routine routine) {
-        List<RoutineResponse.RoutineExerciseDetail> exerciseDetails = routine.getExercises().stream()
-                .map(re -> RoutineResponse.RoutineExerciseDetail.builder()
-                        .id(re.getId())
-                        .exerciseId(re.getExercise().getId())
-                        .exerciseSlug(re.getExercise().getSlug())
-                        .exerciseName(re.getExercise().getName())
-                        .muscleGroup(re.getExercise().getMuscleGroup())
-                        .equipment(re.getExercise().getEquipment())
-                        .orderIndex(re.getOrderIndex())
-                        .targetSets(re.getTargetSets())
-                        .targetReps(re.getTargetReps())
-                        .targetWeightKg(re.getTargetWeightKg())
-                        .build())
-                .toList();
-
-        return RoutineResponse.builder()
-                .id(routine.getId())
-                .name(routine.getName())
-                .subtitle(routine.getSubtitle())
-                .difficulty(routine.getDifficulty())
-                .estimatedDurationMin(routine.getEstimatedDurationMin())
-                .focusTags(routine.getFocusTags())
-                .createdAt(routine.getCreatedAt())
-                .exercises(exerciseDetails)
-                .build();
     }
 }

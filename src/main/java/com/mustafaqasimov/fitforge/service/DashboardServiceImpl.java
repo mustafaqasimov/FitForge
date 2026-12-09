@@ -10,6 +10,7 @@ import com.mustafaqasimov.fitforge.entity.entities.WorkoutSession;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.enums.SessionStatus;
 import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
+import com.mustafaqasimov.fitforge.mapper.WorkoutMapper;
 import com.mustafaqasimov.fitforge.repository.BodyWeightLogRepository;
 import com.mustafaqasimov.fitforge.repository.PersonalRecordRepository;
 import com.mustafaqasimov.fitforge.repository.RoutineRepository;
@@ -38,6 +39,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final RoutineRepository routineRepository;
     private final BodyWeightLogRepository bodyWeightLogRepository;
     private final PersonalRecordRepository personalRecordRepository;
+    private final WorkoutMapper workoutMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -175,17 +177,9 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<PersonalRecordResponse> getPersonalRecords(Long userId) {
-        return personalRecordRepository.findByUserIdOrderByAchievedAtDesc(userId).stream()
-                .map(pr -> PersonalRecordResponse.builder()
-                        .id(pr.getId())
-                        .exerciseId(pr.getExercise().getId())
-                        .exerciseName(pr.getExercise().getName())
-                        .muscleGroup(pr.getExercise().getMuscleGroup())
-                        .weightKg(pr.getWeightKg())
-                        .reps(pr.getReps())
-                        .achievedAt(pr.getAchievedAt())
-                        .build())
-                .toList();
+        return workoutMapper.toPersonalRecordResponses(
+                personalRecordRepository.findByUserIdOrderByAchievedAtDesc(userId)
+        );
     }
 
     private long sessionDurationMinutes(WorkoutSession session) {

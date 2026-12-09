@@ -5,6 +5,7 @@ import com.mustafaqasimov.fitforge.dto.response.UserProfileResponse;
 import com.mustafaqasimov.fitforge.entity.entities.User;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
+import com.mustafaqasimov.fitforge.mapper.UserMapper;
 import com.mustafaqasimov.fitforge.repository.UserRepository;
 import com.mustafaqasimov.fitforge.service.interfaces.UserService;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final UserMapper userMapper;
 
     @Override
     @Transactional(readOnly = true)
     public UserProfileResponse getCurrentUser(Long userId) {
         User user = getActiveUser(userId);
-        return toProfileResponse(user);
+        return userMapper.toProfileResponse(user);
     }
 
     @Override
@@ -60,30 +62,11 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        return toProfileResponse(userRepository.save(user));
+        return userMapper.toProfileResponse(userRepository.save(user));
     }
 
     public User getActiveUser(Long userId) {
         return userRepository.findByIdAndActiveStatus(userId, ActiveStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-    }
-
-    private UserProfileResponse toProfileResponse(User user) {
-        return UserProfileResponse.builder()
-                .id(user.getId())
-                .name(user.getUserName())
-                .email(user.getEmail())
-                .streakDays(user.getStreakDays())
-                .level(user.getLevel())
-                .activePlan(user.getActivePlan())
-                .workoutsTarget(user.getWorkoutsTarget())
-                .dailyTargets(UserProfileResponse.DailyTargets.builder()
-                        .calories(user.getTargetCalories())
-                        .proteinG(user.getTargetProteinG())
-                        .carbsG(user.getTargetCarbsG())
-                        .fatsG(user.getTargetFatsG())
-                        .waterMl(user.getTargetWaterMl())
-                        .build())
-                .build();
     }
 }

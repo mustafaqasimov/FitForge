@@ -4,13 +4,13 @@ import com.mustafaqasimov.fitforge.dto.request.LoginRequest;
 import com.mustafaqasimov.fitforge.dto.request.RegisterRequest;
 import com.mustafaqasimov.fitforge.dto.response.AuthResponse;
 import com.mustafaqasimov.fitforge.dto.response.AuthResult;
-import com.mustafaqasimov.fitforge.dto.response.UserResponse;
 import com.mustafaqasimov.fitforge.entity.entities.RefreshTokens;
 import com.mustafaqasimov.fitforge.entity.entities.User;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.enums.Role;
 import com.mustafaqasimov.fitforge.exception.error.InvalidCredentialsException;
 import com.mustafaqasimov.fitforge.exception.error.ResourceAlreadyExistsException;
+import com.mustafaqasimov.fitforge.mapper.UserMapper;
 import com.mustafaqasimov.fitforge.repository.RefreshTokenRepository;
 import com.mustafaqasimov.fitforge.repository.UserRepository;
 import com.mustafaqasimov.fitforge.security.JwtProperties;
@@ -40,6 +40,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
+    private final UserMapper userMapper;
 
     @Override
     @Transactional
@@ -136,13 +137,7 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.save(refreshTokenEntity);
 
         AuthResponse response = AuthResponse.builder()
-                .user(UserResponse.builder()
-                        .id(user.getId())
-                        .userName(user.getUserName())
-                        .email(user.getEmail())
-                        .role(user.getRole())
-                        .createdAt(user.getCreatedAt())
-                        .build())
+                .user(userMapper.toUserResponse(user))
                 .accessToken(accessToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtService.accessTokenTtlSeconds())

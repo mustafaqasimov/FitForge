@@ -11,6 +11,7 @@ import com.mustafaqasimov.fitforge.enums.SessionStatus;
 import com.mustafaqasimov.fitforge.exception.error.InvalidOperationException;
 import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
 import com.mustafaqasimov.fitforge.exception.error.UnauthorizedException;
+import com.mustafaqasimov.fitforge.mapper.WorkoutMapper;
 import com.mustafaqasimov.fitforge.repository.*;
 import com.mustafaqasimov.fitforge.service.interfaces.WorkoutSessionService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
     private final ExerciseRepository exerciseRepository;
     private final PersonalRecordRepository personalRecordRepository;
     private final UserRepository userRepository;
+    private final WorkoutMapper workoutMapper;
 
     @Override
     @Transactional
@@ -96,7 +98,7 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
             }
         }
 
-        return toResponse(sessionRepository.save(session));
+        return workoutMapper.toSessionResponse(sessionRepository.save(session));
     }
 
     @Override
@@ -106,7 +108,7 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
                 .findFirstByUserIdAndStatusAndActiveStatusOrderByStartedAtDesc(
                         userId, SessionStatus.IN_PROGRESS, ActiveStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("No active workout session found."));
-        return toResponse(session);
+        return workoutMapper.toSessionResponse(session);
     }
 
     @Override
@@ -145,7 +147,7 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
                 .build();
 
         WorkoutSet saved = workoutSetRepository.save(newSet);
-        return toSetDto(saved);
+        return workoutMapper.toSetDto(saved);
     }
 
     @Override
@@ -166,7 +168,7 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
             set.setCompleted(request.getCompleted());
         }
 
-        return toSetDto(workoutSetRepository.save(set));
+        return workoutMapper.toSetDto(workoutSetRepository.save(set));
     }
 
     @Override
@@ -288,40 +290,5 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
             throw new InvalidOperationException("Workout session is already completed.");
         }
         return session;
-    }
-
-    private WorkoutSessionResponse toResponse(WorkoutSession session) {
-        List<WorkoutSessionResponse.SessionExerciseDto> exercises = session.getExercises().stream()
-                .map(se -> WorkoutSessionResponse.SessionExerciseDto.builder()
-                        .id(se.getId())
-                        .exerciseId(se.getExercise().getId())
-                        .exerciseName(se.getExercise().getName())
-                        .muscleGroup(se.getExercise().getMuscleGroup())
-                        .equipment(se.getExercise().getEquipment())
-                        .orderIndex(se.getOrderIndex())
-                        .sets(se.getSets().stream().map(this::toSetDto).toList())
-                        .build())
-                .toList();
-
-        return WorkoutSessionResponse.builder()
-                .id(session.getId())
-                .routineId(session.getRoutine() != null ? session.getRoutine().getId() : null)
-                .routineName(session.getRoutineName())
-                .status(session.getStatus().name().toLowerCase())
-                .startedAt(session.getStartedAt())
-                .endedAt(session.getEndedAt())
-                .totalVolumeKg(session.getTotalVolumeKg())
-                .exercises(exercises)
-                .build();
-    }
-
-    private WorkoutSessionResponse.WorkoutSetDto toSetDto(WorkoutSet set) {
-        return WorkoutSessionResponse.WorkoutSetDto.builder()
-                .id(set.getId())
-                .setOrder(set.getSetOrder())
-                .weightKg(set.getWeightKg())
-                .reps(set.getReps())
-                .completed(set.getCompleted())
-                .build();
     }
 }
