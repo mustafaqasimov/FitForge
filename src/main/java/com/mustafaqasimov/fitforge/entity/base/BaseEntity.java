@@ -28,7 +28,7 @@ public class BaseEntity {
 
     @CreationTimestamp
     @Column(name = "created_at")
-    Instant createdAt;;
+    Instant createdAt;
 
     @UpdateTimestamp
     @Column(name = "updated_at")
