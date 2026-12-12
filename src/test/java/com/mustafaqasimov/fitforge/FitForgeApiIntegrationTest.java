@@ -170,6 +170,21 @@ class FitForgeApiIntegrationTest {
                 .andExpect(jsonPath("$.newPersonalRecords[0].weightKg").value(95.0))
                 .andExpect(jsonPath("$.updatedStreakDays").value(1));
 
+        // 9b. Completing another workout on the same day keeps streak at 1
+        MvcResult session2Res = mockMvc.perform(post("/api/v1/workouts/sessions")
+                        .header("Authorization", "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long session2Id = objectMapper.readTree(session2Res.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        mockMvc.perform(post("/api/v1/workouts/sessions/{sessionId}/complete", session2Id)
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.updatedStreakDays").value(1));
+
         // 10. Nutrition & Body Weight
         mockMvc.perform(post("/api/v1/nutrition/macros/log")
                         .header("Authorization", "Bearer " + token1)
@@ -203,7 +218,7 @@ class FitForgeApiIntegrationTest {
                         .header("Authorization", "Bearer " + token1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kpis.weeklyVolumeKg").value(1195.0))
-                .andExpect(jsonPath("$.kpis.workoutsCompleted").value(1))
+                .andExpect(jsonPath("$.kpis.workoutsCompleted").value(2))
                 .andExpect(jsonPath("$.kpis.currentBodyWeightKg").value(76.5));
 
         mockMvc.perform(get("/api/v1/analytics/weekly-activity")

@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -255,7 +257,8 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
         sessionRepository.save(session);
 
         User user = session.getUser();
-        user.setStreakDays((user.getStreakDays() != null ? user.getStreakDays() : 0) + 1);
+        int updatedStreak = computeUpdatedStreak(user, session.getId(), now);
+        user.setStreakDays(updatedStreak);
         userRepository.save(user);
 
         long durationSeconds = Math.max(0L, Duration.between(session.getStartedAt(), now).getSeconds());
@@ -270,6 +273,32 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
                 .newPersonalRecords(newPrs)
                 .updatedStreakDays(user.getStreakDays())
                 .build();
+    }
+
+    private int computeUpdatedStreak(User user, Long currentSessionId, Instant now) {
+        LocalDate today = now.atZone(ZoneOffset.UTC).toLocalDate();
+        int currentStreak = user.getStreakDays() != null ? user.getStreakDays() : 0;
+
+        var previousCompleted = sessionRepository
+                .findFirstByUserIdAndStatusAndActiveStatusAndIdNotOrderByEndedAtDesc(
+                        user.getId(), SessionStatus.COMPLETED, ActiveStatus.ACTIVE, currentSessionId);
+
+        if (previousCompleted.isEmpty()) {
+            return 1;
+        }
+
+        Instant prevInstant = previousCompleted.get().getEndedAt() != null
+                ? previousCompleted.get().getEndedAt()
+                : previousCompleted.get().getStartedAt();
+        LocalDate lastWorkoutDate = prevInstant.atZone(ZoneOffset.UTC).toLocalDate();
+
+        if (lastWorkoutDate.equals(today)) {
+            return Math.max(1, currentStreak);
+        }
+        if (lastWorkoutDate.equals(today.minusDays(1))) {
+            return currentStreak + 1;
+        }
+        return 1;
     }
 
     private boolean isBetterSet(WorkoutSet candidate, WorkoutSet currentBest) {

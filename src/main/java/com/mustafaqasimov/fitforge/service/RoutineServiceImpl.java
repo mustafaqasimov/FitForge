@@ -37,9 +37,14 @@ public class RoutineServiceImpl implements RoutineService {
         String normEquipment = normalizeFilter(equipment);
         String normQuery = normalizeFilter(q);
 
-        List<ExerciseListResponse.ExerciseItem> items = routineMapper.toExerciseItems(
-                exerciseRepository.search(ActiveStatus.ACTIVE, normMuscle, normEquipment, normQuery)
-        );
+        List<ExerciseListResponse.ExerciseItem> items = exerciseRepository
+                .findByActiveStatusOrderByNameAsc(ActiveStatus.ACTIVE)
+                .stream()
+                .filter(ex -> normMuscle == null || ex.getMuscleGroup().equalsIgnoreCase(normMuscle))
+                .filter(ex -> normEquipment == null || ex.getEquipment().equalsIgnoreCase(normEquipment))
+                .filter(ex -> normQuery == null || ex.getName().toLowerCase().contains(normQuery.toLowerCase()))
+                .map(routineMapper::toExerciseItem)
+                .toList();
 
         return ExerciseListResponse.builder()
                 .items(items)
