@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/fitness_dev}
+    url: ${DB_URL}
     username: ${DB_USERNAME:fitness}
     password: ${DB_PASSWORD:fitness}
 
@@ -21,9 +21,9 @@ spring:
 app:
   security:
     jwt:
-      secret: ${JWT_SECRET:fitforge-dev-secret-key-must-be-at-least-32-characters-long}
+      secret: ${JWT_SECRET}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
 logging:
   level:
