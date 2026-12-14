@@ -79,7 +79,13 @@ public class AuthServiceImpl implements AuthService {
 
         String prehashedPassword = TokenHasher.sha256Base64(request.getPassword());
         if (!passwordEncoder.matches(prehashedPassword, user.getPassword())) {
-            throw new InvalidCredentialsException("Invalid email or password.");
+            // Transparently migrate legacy BCrypt(rawPassword) hashes created before SHA-256 prehash
+            if (passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+                user.setPassword(passwordEncoder.encode(prehashedPassword));
+                userRepository.save(user);
+            } else {
+                throw new InvalidCredentialsException("Invalid email or password.");
+            }
         }
 
         meterRegistry.counter("fitforge.auth.login").increment();
