@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.mustafaqasimov.fitforge.service.interfaces.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -32,6 +33,12 @@ public class AuthController {
     private static final String REFRESH_COOKIE_NAME = "refresh_token";
 
     private final AuthService authService;
+
+    @Value("${app.security.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${app.security.cookie.same-site:Lax}")
+    private String cookieSameSite;
 
     @PostMapping("/register")
     @SecurityRequirements
@@ -144,8 +151,9 @@ public class AuthController {
     private ResponseCookie buildRefreshCookie(String value, long maxAgeSeconds) {
         return ResponseCookie.from(REFRESH_COOKIE_NAME, value)
                 .httpOnly(true)
+                .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(maxAgeSeconds)
                 .build();
     }

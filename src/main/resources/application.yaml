@@ -11,10 +11,13 @@ app:
       key-id: ${JWT_KEY_ID:v1}
       access-token-ttl: 15m
       refresh-token-ttl: 7d
+    cookie:
+      secure: false
+      same-site: Lax
     trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1,::1}
 
 server:
-  port: 8080
+  port: ${PORT:8080}
   forward-headers-strategy: framework
 
 management:

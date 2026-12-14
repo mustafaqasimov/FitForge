@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,12 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+
+    @Value("${app.security.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${app.security.cookie.same-site:Lax}")
+    private String cookieSameSite;
 
     @GetMapping("/me")
     @Operation(summary = "Get current user profile", description = "Returns the authenticated user's profile, streak days, active plan, and daily targets.")
@@ -75,8 +82,9 @@ public class UserController {
         userService.deleteCurrentUser(userId);
         ResponseCookie cleared = ResponseCookie.from("refresh_token", "")
                 .httpOnly(true)
+                .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(0)
                 .build();
         return ResponseEntity.noContent()
