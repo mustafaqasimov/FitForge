@@ -21,4 +21,6 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
 
     List<WorkoutSession> findByUserIdAndStatusAndActiveStatusAndStartedAtBetweenOrderByStartedAtAsc(
             Long userId, SessionStatus status, ActiveStatus activeStatus, Instant start, Instant end);
+
+    List<WorkoutSession> findByUserIdAndActiveStatusOrderByStartedAtDesc(Long userId, ActiveStatus activeStatus);
 }

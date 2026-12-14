@@ -22,6 +22,12 @@ public class JwtProperties {
     @Size(min = 32, message = "Secret must be at least 32 characters long")
     String secret;
 
+    String keyId = "v1";
+
+    String previousSecret;
+
+    String previousKeyId;
+
     @NotNull(message = "Access token TTL cannot be null")
     Duration accessTokenTtl;
 

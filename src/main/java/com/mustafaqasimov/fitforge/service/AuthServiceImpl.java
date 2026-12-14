@@ -5,17 +5,21 @@ import com.mustafaqasimov.fitforge.dto.request.RegisterRequest;
 import com.mustafaqasimov.fitforge.dto.response.AuthResponse;
 import com.mustafaqasimov.fitforge.dto.response.AuthResult;
 import com.mustafaqasimov.fitforge.entity.entities.RefreshTokens;
+import com.mustafaqasimov.fitforge.entity.entities.RevokedAccessToken;
 import com.mustafaqasimov.fitforge.entity.entities.User;
 import com.mustafaqasimov.fitforge.enums.ActiveStatus;
 import com.mustafaqasimov.fitforge.enums.Role;
 import com.mustafaqasimov.fitforge.exception.error.InvalidCredentialsException;
 import com.mustafaqasimov.fitforge.exception.error.ResourceAlreadyExistsException;
+import com.mustafaqasimov.fitforge.exception.error.ResourceNotFoundException;
 import com.mustafaqasimov.fitforge.mapper.UserMapper;
 import com.mustafaqasimov.fitforge.repository.RefreshTokenRepository;
+import com.mustafaqasimov.fitforge.repository.RevokedAccessTokenRepository;
 import com.mustafaqasimov.fitforge.repository.UserRepository;
 import com.mustafaqasimov.fitforge.security.JwtProperties;
 import com.mustafaqasimov.fitforge.security.TokenHasher;
 import com.mustafaqasimov.fitforge.service.interfaces.AuthService;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,10 +41,12 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final RevokedAccessTokenRepository revokedAccessTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
     private final UserMapper userMapper;
+    private final MeterRegistry meterRegistry;
 
     @Override
     @Transactional
@@ -50,15 +56,17 @@ public class AuthServiceImpl implements AuthService {
             throw new ResourceAlreadyExistsException("Email is already registered.");
         }
 
+        String prehashedPassword = TokenHasher.sha256Base64(request.getPassword());
         User user = User.builder()
                 .userName(request.getUserName().trim())
                 .email(normalizedEmail)
-                .password(passwordEncoder.encode(request.getPassword()))
+                .password(passwordEncoder.encode(prehashedPassword))
                 .role(Role.USER)
                 .activeStatus(ActiveStatus.ACTIVE)
                 .build();
 
         User savedUser = userRepository.save(user);
+        meterRegistry.counter("fitforge.auth.register").increment();
         return issueTokenPair(savedUser, UUID.randomUUID());
     }
 
@@ -69,10 +77,12 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmailAndActiveStatus(normalizedEmail, ActiveStatus.ACTIVE)
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        String prehashedPassword = TokenHasher.sha256Base64(request.getPassword());
+        if (!passwordEncoder.matches(prehashedPassword, user.getPassword())) {
             throw new InvalidCredentialsException("Invalid email or password.");
         }
 
+        meterRegistry.counter("fitforge.auth.login").increment();
         return issueTokenPair(user, UUID.randomUUID());
     }
 
@@ -110,16 +120,39 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void logout(String rawRefreshToken, Long userId) {
-        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
-            return;
+    public void logout(String rawRefreshToken, String bearerToken, Long userId) {
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
+            String tokenHash = TokenHasher.sha256(rawRefreshToken);
+            refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
+                if (token.getUser().getId().equals(userId)) {
+                    refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now());
+                }
+            });
         }
-        String tokenHash = TokenHasher.sha256(rawRefreshToken);
-        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
-            if (token.getUser().getId().equals(userId)) {
-                refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now());
-            }
-        });
+
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            jwtService.verify(bearerToken.substring(7)).ifPresent(decoded -> {
+                String jti = decoded.getId();
+                if (jti != null && !revokedAccessTokenRepository.existsByJti(jti)) {
+                    revokedAccessTokenRepository.save(RevokedAccessToken.builder()
+                            .jti(jti)
+                            .expiresAt(decoded.getExpiresAtAsInstant() != null
+                                    ? decoded.getExpiresAtAsInstant()
+                                    : Instant.now().plus(jwtProperties.getAccessTokenTtl()))
+                            .build());
+                }
+            });
+        }
+    }
+
+    @Override
+    @Transactional
+    public void logoutAll(Long userId) {
+        User user = userRepository.findByIdAndActiveStatus(userId, ActiveStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        user.setTokenVersion((user.getTokenVersion() != null ? user.getTokenVersion() : 0) + 1);
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllByUserId(userId, Instant.now());
     }
 
     private AuthResult issueTokenPair(User user, UUID familyId) {

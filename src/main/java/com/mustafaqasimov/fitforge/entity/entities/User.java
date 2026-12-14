@@ -65,4 +65,8 @@ public class User extends BaseEntity {
     @Builder.Default
     @Column(name = "target_water_ml", nullable = false)
     Integer targetWaterMl = 3000;
+
+    @Builder.Default
+    @Column(name = "token_version", nullable = false)
+    Integer tokenVersion = 0;
 }

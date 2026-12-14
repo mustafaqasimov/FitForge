@@ -3,13 +3,31 @@ spring:
     name: FitForge
 
   profiles:
-      active: ${SPRING_PROFILES_ACTIVE:dev}
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
 app:
   security:
     jwt:
+      key-id: ${JWT_KEY_ID:v1}
       access-token-ttl: 15m
       refresh-token-ttl: 7d
+    trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1,::1}
 
 server:
   port: 8080
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [req=%X{requestId:-none}] %logger{36} - %msg%n"

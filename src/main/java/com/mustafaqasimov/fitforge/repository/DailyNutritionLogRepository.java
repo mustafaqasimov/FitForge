@@ -9,4 +9,6 @@ import java.util.Optional;
 public interface DailyNutritionLogRepository extends JpaRepository<DailyNutritionLog, Long> {
 
     Optional<DailyNutritionLog> findByUserIdAndLogDate(Long userId, LocalDate logDate);
+
+    java.util.List<DailyNutritionLog> findByUserIdOrderByLogDateDesc(Long userId);
 }

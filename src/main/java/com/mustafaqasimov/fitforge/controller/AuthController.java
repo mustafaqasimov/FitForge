@@ -103,7 +103,7 @@ public class AuthController {
     @PostMapping("/logout")
     @Operation(
             summary = "Logout user",
-            description = "Revokes the current refresh token family and clears the refresh_token cookie."
+            description = "Revokes the current access token JTI and refresh token family, and clears the refresh_token cookie."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Logged out successfully"),
@@ -112,12 +112,30 @@ public class AuthController {
     })
     public ResponseEntity<Void> logout(
             @AuthenticationPrincipal Long userId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
             @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String cookieToken,
             @RequestBody(required = false) RefreshTokenRequest body) {
         String rawToken = (cookieToken != null && !cookieToken.isBlank())
                 ? cookieToken
                 : (body != null ? body.getRefreshToken() : null);
-        authService.logout(rawToken, userId);
+        authService.logout(rawToken, authHeader, userId);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, buildRefreshCookie("", 0).toString())
+                .build();
+    }
+
+    @PostMapping("/logout-all")
+    @Operation(
+            summary = "Logout from all devices",
+            description = "Increments the user's token version to immediately invalidate all active access tokens and revokes all refresh tokens."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "All sessions invalidated"),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal Long userId) {
+        authService.logoutAll(userId);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, buildRefreshCookie("", 0).toString())
                 .build();

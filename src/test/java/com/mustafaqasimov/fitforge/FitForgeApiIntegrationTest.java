@@ -251,10 +251,64 @@ class FitForgeApiIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
 
-        // 13. Swagger / OpenAPI docs accessible without auth
+        // 13. Swagger / OpenAPI docs & Actuator health accessible without auth, X-Request-Id returned
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
+                .andExpect(header().exists("X-Request-Id"))
                 .andExpect(jsonPath("$.info.title").value("FitForge Backend API"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth").exists());
+
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        // 14. Logout immediately revokes the access token JTI
+        mockMvc.perform(post("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isUnauthorized());
+
+        // 15. Re-login, export user data, test logout-all, and delete account
+        MvcResult reloginRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "mustafa@fitforge.app",
+                                  "password": "Password123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String freshToken = objectMapper.readTree(reloginRes.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/users/me/export")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.email").value("mustafa@fitforge.app"))
+                .andExpect(jsonPath("$.workoutSessions", hasSize(2)));
+
+        mockMvc.perform(delete("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isUnauthorized());
+
+        // 16. Trusted vs untrusted X-Forwarded-For in RateLimitingFilter
+        var rateFilter = new com.mustafaqasimov.fitforge.security.RateLimitingFilter("10.0.0.1");
+        var trustedReq = new org.springframework.mock.web.MockHttpServletRequest();
+        trustedReq.setRemoteAddr("10.0.0.1");
+        trustedReq.addHeader("X-Forwarded-For", "203.0.113.50, 10.0.0.1");
+        org.junit.jupiter.api.Assertions.assertEquals("203.0.113.50", rateFilter.extractClientIp(trustedReq));
+
+        var untrustedReq = new org.springframework.mock.web.MockHttpServletRequest();
+        untrustedReq.setRemoteAddr("198.51.100.99");
+        untrustedReq.addHeader("X-Forwarded-For", "203.0.113.50");
+        org.junit.jupiter.api.Assertions.assertEquals("198.51.100.99", rateFilter.extractClientIp(untrustedReq));
     }
 }

@@ -11,5 +11,7 @@ public interface AuthService {
 
     AuthResult refresh(String rawRefreshToken);
 
-    void logout(String rawRefreshToken, Long userId);
+    void logout(String rawRefreshToken, String bearerToken, Long userId);
+
+    void logoutAll(Long userId);
 }
