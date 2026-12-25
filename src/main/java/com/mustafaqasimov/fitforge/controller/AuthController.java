@@ -13,10 +13,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.mustafaqasimov.fitforge.exception.error.UnauthorizedException;
 import com.mustafaqasimov.fitforge.service.interfaces.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -39,6 +45,9 @@ public class AuthController {
 
     @Value("${app.security.cookie.same-site:Lax}")
     private String cookieSameSite;
+
+    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    private String allowedOriginsConfig;
 
     @PostMapping("/register")
     @SecurityRequirements
@@ -96,8 +105,10 @@ public class AuthController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<AuthResponse> refresh(
+            HttpServletRequest servletRequest,
             @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String cookieToken,
             @RequestBody(required = false) RefreshTokenRequest body) {
+        verifyAllowedOriginIfPresent(servletRequest);
         String rawToken = (cookieToken != null && !cookieToken.isBlank())
                 ? cookieToken
                 : (body != null ? body.getRefreshToken() : null);
@@ -118,10 +129,12 @@ public class AuthController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<Void> logout(
+            HttpServletRequest servletRequest,
             @AuthenticationPrincipal Long userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
             @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String cookieToken,
             @RequestBody(required = false) RefreshTokenRequest body) {
+        verifyAllowedOriginIfPresent(servletRequest);
         String rawToken = (cookieToken != null && !cookieToken.isBlank())
                 ? cookieToken
                 : (body != null ? body.getRefreshToken() : null);
@@ -146,6 +159,20 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, buildRefreshCookie("", 0).toString())
                 .build();
+    }
+
+    private void verifyAllowedOriginIfPresent(HttpServletRequest request) {
+        String origin = request.getHeader(HttpHeaders.ORIGIN);
+        if (origin == null || origin.isBlank()) {
+            return;
+        }
+        Set<String> allowed = Arrays.stream(allowedOriginsConfig.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toSet());
+        if (!allowed.contains(origin.trim())) {
+            throw new UnauthorizedException("Cross-origin request blocked.");
+        }
     }
 
     private ResponseCookie buildRefreshCookie(String value, long maxAgeSeconds) {
