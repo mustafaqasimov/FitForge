@@ -21,6 +21,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/workouts/sessions")
 @RequiredArgsConstructor
@@ -56,6 +58,20 @@ public class WorkoutSessionController {
     })
     public ResponseEntity<WorkoutSessionResponse> getActiveSession(@AuthenticationPrincipal Long userId) {
         return ResponseEntity.ok(workoutSessionService.getActiveSession(userId));
+    }
+
+    @GetMapping("/history")
+    @Operation(summary = "Get completed workout history", description = "Returns completed workout sessions with exercises and sets over the last N days.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Workout history retrieved"),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<List<WorkoutSessionResponse>> getSessionHistory(
+            @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Number of past days to include (1-365)", example = "90")
+            @RequestParam(defaultValue = "90") int days) {
+        return ResponseEntity.ok(workoutSessionService.getSessionHistory(userId, days));
     }
 
     @PostMapping("/{sessionId}/exercises/{exerciseId}/sets")
