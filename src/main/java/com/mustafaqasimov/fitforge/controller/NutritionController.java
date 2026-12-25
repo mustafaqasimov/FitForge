@@ -2,6 +2,7 @@ package com.mustafaqasimov.fitforge.controller;
 
 import com.mustafaqasimov.fitforge.dto.request.FoodPhotoAnalyzeRequest;
 import com.mustafaqasimov.fitforge.dto.request.MacroLogRequest;
+import com.mustafaqasimov.fitforge.dto.request.MealTextAnalyzeRequest;
 import com.mustafaqasimov.fitforge.dto.request.WaterLogRequest;
 import com.mustafaqasimov.fitforge.dto.response.DailyNutritionResponse;
 import com.mustafaqasimov.fitforge.dto.response.ErrorResponse;
@@ -91,5 +92,22 @@ public class NutritionController {
     public ResponseEntity<FoodPhotoAnalysisResponse> analyzeFoodPhoto(
             @Valid @RequestBody FoodPhotoAnalyzeRequest request) {
         return ResponseEntity.ok(foodVisionService.analyzeFoodPhoto(request));
+    }
+
+    @PostMapping("/analyze-text")
+    @Operation(
+            summary = "Analyze meal text with AI",
+            description = "Uses Gemini to estimate portion grams, calories, and macronutrients from a typed meal description."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Meal text analyzed successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid description or AI configuration error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<FoodPhotoAnalysisResponse> analyzeMealText(
+            @Valid @RequestBody MealTextAnalyzeRequest request) {
+        return ResponseEntity.ok(foodVisionService.analyzeMealText(request));
     }
 }
