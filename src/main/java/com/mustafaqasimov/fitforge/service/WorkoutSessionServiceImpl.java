@@ -23,6 +23,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -111,6 +113,21 @@ public class WorkoutSessionServiceImpl implements WorkoutSessionService {
                         userId, SessionStatus.IN_PROGRESS, ActiveStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("No active workout session found."));
         return workoutMapper.toSessionResponse(session);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkoutSessionResponse> getSessionHistory(Long userId, int days) {
+        int clampedDays = Math.max(1, Math.min(days, 365));
+        Instant end = Instant.now().plus(1, ChronoUnit.DAYS);
+        Instant start = Instant.now().minus(clampedDays, ChronoUnit.DAYS);
+        return sessionRepository
+                .findByUserIdAndStatusAndActiveStatusAndStartedAtBetweenOrderByStartedAtAsc(
+                        userId, SessionStatus.COMPLETED, ActiveStatus.ACTIVE, start, end)
+                .stream()
+                .sorted(Comparator.comparing(WorkoutSession::getStartedAt).reversed())
+                .map(workoutMapper::toSessionResponse)
+                .toList();
     }
 
     @Override
