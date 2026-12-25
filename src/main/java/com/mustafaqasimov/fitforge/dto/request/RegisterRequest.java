@@ -1,30 +1,32 @@
 package com.mustafaqasimov.fitforge.dto.request;
 
-import jakarta.validation.constraints.*;
-import lombok.*;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.experimental.FieldDefaults;
+
 
 @Getter
 @Setter
-@NoArgsConstructor(onConstructor_ = @com.fasterxml.jackson.annotation.JsonCreator)
-@AllArgsConstructor
+@NoArgsConstructor
+@FieldDefaults(level = lombok.AccessLevel.PRIVATE)
 public class RegisterRequest {
-  @NotBlank
-  @Email
-  @Size(max = 254)
-  private String email;
 
-  @NotBlank
-  @Size(min = 12, max = 128)
-  private String password;
+    @NotBlank(message = "Username is required")
+    @Size(max = 50)
+    @JsonAlias("name")
+    String userName;
 
-  @NotBlank
-  @Size(max = 60)
-  private String displayName;
+    @NotBlank(message = "Email is required")
+    @Email(message = "Invalid email format")
+    @Size(max = 255)
+    String email;
 
-  private String timezone = "UTC";
-
-  @com.fasterxml.jackson.annotation.JsonAnySetter
-  public void unknownField(String field, Object value) {
-    throw new IllegalArgumentException("Unknown request field");
-  }
+    @NotBlank(message = "Password is required")
+    @Size(min = 8, max = 72)
+    String password;
 }

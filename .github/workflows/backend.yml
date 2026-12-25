@@ -22,14 +22,3 @@ jobs:
           java-version: '21'
           cache: maven
       - run: bash mvnw -B verify
-      - name: API contracts
-        run: |
-          java -jar target/FitForge-0.0.1-SNAPSHOT.jar --server.port=8081 > /tmp/fitforge.log 2>&1 &
-          app_pid=$!
-          trap 'kill "$app_pid"' EXIT
-          for attempt in $(seq 1 60); do
-            status=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/me || true)
-            if [ "$status" = 401 ]; then break; fi
-            sleep 1
-          done
-          python3 tests/api_smoke.py

@@ -1,8 +1,20 @@
 package com.mustafaqasimov.fitforge.dto.response;
 
-public record AuthResponse(
-    UserProfileResponse user,
-    String accessToken,
-    String refreshToken,
-    String tokenType,
-    int expiresIn) {}
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.experimental.FieldDefaults;
+
+@Getter
+@Builder
+@AllArgsConstructor
+@FieldDefaults(level = lombok.AccessLevel.PRIVATE)
+public class AuthResponse {
+     UserResponse user;
+
+     String accessToken;
+
+     String tokenType;
+
+     long expiresIn;
+}
