@@ -47,7 +47,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return !("/api/v1/auth/login".equals(path)
                 || "/api/v1/auth/register".equals(path)
                 || "/api/v1/auth/refresh".equals(path)
-                || "/api/v1/nutrition/analyze-photo".equals(path));
+                || "/api/v1/nutrition/analyze-photo".equals(path)
+                || "/api/v1/nutrition/analyze-text".equals(path));
     }
 
     @Override
@@ -84,7 +85,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private int resolveLimitForPath(String path) {
-        if ("/api/v1/nutrition/analyze-photo".equals(path)) {
+        if ("/api/v1/nutrition/analyze-photo".equals(path)
+                || "/api/v1/nutrition/analyze-text".equals(path)) {
             return MAX_AI_REQUESTS_PER_MINUTE;
         }
         if ("/api/v1/auth/refresh".equals(path)) {
