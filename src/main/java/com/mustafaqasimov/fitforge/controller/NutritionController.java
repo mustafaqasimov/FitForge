@@ -1,10 +1,13 @@
 package com.mustafaqasimov.fitforge.controller;
 
+import com.mustafaqasimov.fitforge.dto.request.FoodPhotoAnalyzeRequest;
 import com.mustafaqasimov.fitforge.dto.request.MacroLogRequest;
 import com.mustafaqasimov.fitforge.dto.request.WaterLogRequest;
 import com.mustafaqasimov.fitforge.dto.response.DailyNutritionResponse;
 import com.mustafaqasimov.fitforge.dto.response.ErrorResponse;
+import com.mustafaqasimov.fitforge.dto.response.FoodPhotoAnalysisResponse;
 import com.mustafaqasimov.fitforge.dto.response.WaterResponse;
+import com.mustafaqasimov.fitforge.service.interfaces.FoodVisionService;
 import com.mustafaqasimov.fitforge.service.interfaces.NutritionAndBodyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +32,7 @@ import java.time.LocalDate;
 public class NutritionController {
 
     private final NutritionAndBodyService nutritionAndBodyService;
+    private final FoodVisionService foodVisionService;
 
     @GetMapping("/daily")
     @Operation(summary = "Get daily nutrition stats", description = "Returns logged macros, calculated calories, water intake, and user targets for the given date (defaults to today UTC).")
@@ -70,5 +74,22 @@ public class NutritionController {
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody WaterLogRequest request) {
         return ResponseEntity.ok(nutritionAndBodyService.updateWater(userId, request));
+    }
+
+    @PostMapping("/analyze-photo")
+    @Operation(
+            summary = "Analyze food photo with AI",
+            description = "Uses Gemini Vision to identify food items in a meal photo and estimate portion grams, calories, and macronutrients."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Food photo analyzed successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid image payload or AI configuration error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<FoodPhotoAnalysisResponse> analyzeFoodPhoto(
+            @Valid @RequestBody FoodPhotoAnalyzeRequest request) {
+        return ResponseEntity.ok(foodVisionService.analyzeFoodPhoto(request));
     }
 }
