@@ -262,6 +262,10 @@ class FitForgeApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
 
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"));
+
         // 14. Logout immediately revokes the access token JTI
         mockMvc.perform(post("/api/v1/auth/logout")
                         .header("Authorization", "Bearer " + token1))
