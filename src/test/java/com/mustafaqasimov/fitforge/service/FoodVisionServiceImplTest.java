@@ -55,4 +55,13 @@ class FoodVisionServiceImplTest {
         assertEquals(2, res.getItems().size());
         assertEquals(150, res.getItems().get(0).getEstimatedGrams());
     }
+
+    @Test
+    void resolvesFallbackModelsInOrder() {
+        var models = service.resolveCandidateModels();
+        assertEquals(3, models.size());
+        assertEquals("gemini-3.6-flash", models.get(0));
+        assertEquals("gemini-3.5-flash-lite", models.get(1));
+        assertEquals("gemini-3.5-flash", models.get(2));
+    }
 }
