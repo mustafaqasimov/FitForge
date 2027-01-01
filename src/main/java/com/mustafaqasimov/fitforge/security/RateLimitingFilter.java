@@ -40,10 +40,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if ("GET".equalsIgnoreCase(request.getMethod())) {
+            return !"/api/v1/dashboard/ai-coach".equals(path);
+        }
         if (!"POST".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        String path = request.getRequestURI();
         return !("/api/v1/auth/login".equals(path)
                 || "/api/v1/auth/register".equals(path)
                 || "/api/v1/auth/refresh".equals(path)
@@ -86,7 +89,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private int resolveLimitForPath(String path) {
         if ("/api/v1/nutrition/analyze-photo".equals(path)
-                || "/api/v1/nutrition/analyze-text".equals(path)) {
+                || "/api/v1/nutrition/analyze-text".equals(path)
+                || "/api/v1/dashboard/ai-coach".equals(path)) {
             return MAX_AI_REQUESTS_PER_MINUTE;
         }
         if ("/api/v1/auth/refresh".equals(path)) {
