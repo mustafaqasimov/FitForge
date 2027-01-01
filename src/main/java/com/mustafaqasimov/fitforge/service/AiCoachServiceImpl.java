@@ -1,12 +1,17 @@
 package com.mustafaqasimov.fitforge.service;
 
 import com.mustafaqasimov.fitforge.dto.response.AiCoachResponse;
-import com.mustafaqasimov.fitforge.dto.response.DailyNutritionResponse;
 import com.mustafaqasimov.fitforge.dto.response.DashboardSummaryResponse;
+import com.mustafaqasimov.fitforge.dto.response.PersonalRecordResponse;
+import com.mustafaqasimov.fitforge.entity.entities.SessionExercise;
+import com.mustafaqasimov.fitforge.entity.entities.WorkoutSession;
+import com.mustafaqasimov.fitforge.entity.entities.WorkoutSet;
+import com.mustafaqasimov.fitforge.enums.ActiveStatus;
+import com.mustafaqasimov.fitforge.enums.SessionStatus;
 import com.mustafaqasimov.fitforge.exception.error.InvalidOperationException;
+import com.mustafaqasimov.fitforge.repository.WorkoutSessionRepository;
 import com.mustafaqasimov.fitforge.service.interfaces.AiCoachService;
 import com.mustafaqasimov.fitforge.service.interfaces.DashboardService;
-import com.mustafaqasimov.fitforge.service.interfaces.NutritionAndBodyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,13 +24,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -41,7 +47,7 @@ public class AiCoachServiceImpl implements AiCoachService {
     );
 
     private final DashboardService dashboardService;
-    private final NutritionAndBodyService nutritionAndBodyService;
+    private final WorkoutSessionRepository workoutSessionRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.ai.gemini.api-key:}")
@@ -63,36 +69,84 @@ public class AiCoachServiceImpl implements AiCoachService {
         }
 
         DashboardSummaryResponse summary = dashboardService.getSummary(userId);
-        DailyNutritionResponse nutrition = nutritionAndBodyService.getDailyNutrition(userId, LocalDate.now(ZoneOffset.UTC));
         DashboardSummaryResponse.Kpis kpis = summary.getKpis();
+        List<PersonalRecordResponse> prs = dashboardService.getPersonalRecords(userId);
+
+        Instant now = Instant.now();
+        List<WorkoutSession> recentSessions = workoutSessionRepository
+                .findByUserIdAndStatusAndActiveStatusAndStartedAtBetweenOrderByStartedAtAsc(
+                        userId, SessionStatus.COMPLETED, ActiveStatus.ACTIVE,
+                        now.minus(14, ChronoUnit.DAYS), now.plus(1, ChronoUnit.DAYS));
+
+        Map<String, Integer> setsByMuscle = new LinkedHashMap<>();
+        Map<String, String> topLiftByExercise = new LinkedHashMap<>();
+        for (WorkoutSession s : recentSessions) {
+            for (SessionExercise ex : s.getExercises()) {
+                String mg = ex.getExercise() != null ? ex.getExercise().getMuscleGroup() : "Other";
+                String exName = ex.getExercise() != null ? ex.getExercise().getName() : "Exercise";
+                int completedCount = 0;
+                double bestWeight = -1;
+                int bestReps = 0;
+                for (WorkoutSet set : ex.getSets()) {
+                    if (Boolean.TRUE.equals(set.getCompleted())) {
+                        completedCount++;
+                        double w = set.getWeightKg() != null ? set.getWeightKg() : 0.0;
+                        int r = set.getReps() != null ? set.getReps() : 0;
+                        if (w > bestWeight || (w == bestWeight && r > bestReps)) {
+                            bestWeight = w;
+                            bestReps = r;
+                        }
+                    }
+                }
+                if (completedCount > 0) {
+                    setsByMuscle.merge(mg, completedCount, Integer::sum);
+                    topLiftByExercise.put(exName, String.format(Locale.ROOT, "%.1fkg x %d", bestWeight, bestReps));
+                }
+            }
+        }
+
+        String muscleSummary = setsByMuscle.isEmpty()
+                ? "none logged"
+                : setsByMuscle.entrySet().stream()
+                .map(e -> e.getKey() + ":" + e.getValue() + "sets")
+                .collect(Collectors.joining(", "));
+
+        String topLiftsSummary = topLiftByExercise.isEmpty()
+                ? "none logged"
+                : topLiftByExercise.entrySet().stream()
+                .limit(8)
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(Collectors.joining("; "));
+
+        String prSummary = prs.isEmpty()
+                ? "none"
+                : prs.stream().limit(5)
+                .map(p -> p.getExerciseName() + ":" + p.getWeightKg() + "kgx" + p.getReps())
+                .collect(Collectors.joining(", "));
 
         boolean isAz = language == null || !language.trim().toLowerCase(Locale.ROOT).startsWith("en");
         String langInstruction = isAz
-                ? "Respond in natural Azerbaijani."
-                : "Respond in natural English.";
+                ? "Respond in natural, motivating Azerbaijani like a real gym strength coach."
+                : "Respond in natural, motivating English like a real gym strength coach.";
 
         String prompt = String.format(Locale.ROOT,
-                "You are an elite personal strength & nutrition coach. %s "
-                        + "Analyze this athlete's current week and return a motivating headline, an integer readiness/consistency score (0-100), "
-                        + "a 1-2 sentence summary, and exactly 3 short actionable tips (training, nutrition, recovery/steps). "
-                        + "Stats: weeklyVolumeKg=%.1f, volumeDeltaPct=%.1f%%, workoutsCompleted=%d/%d, "
-                        + "workoutCalories=%d kcal, weeklySteps=%d, bodyWeightKg=%.1f, weightDelta6wKg=%.1f, "
-                        + "todayCalories=%d/%d kcal, todayProtein=%d/%dg, todayWater=%d/%d ml.",
+                "You are an experienced gym strength & hypertrophy personal trainer (NOT a dietitian). %s "
+                        + "Give coaching advice focused STRICTLY on lifted weights, progressive overload, set/rep schemes, "
+                        + "exercise selection, muscle group balance, and recovery between heavy lifting days. "
+                        + "DO NOT mention food, diet, protein, macros, calories, water intake, or step tracking at all, "
+                        + "even if any metric is 0. "
+                        + "Return a trainer headline, an integer training consistency/effort score (0-100), "
+                        + "a 1-2 sentence training summary, and exactly 3 concrete lifting/weight tips referencing the athlete's actual lifts when available. "
+                        + "Training stats: weeklyVolumeKg=%.1f, volumeDeltaPct=%.1f%%, workoutsCompleted=%d/%d, "
+                        + "14dSetsByMuscle=[%s], recentTopLifts=[%s], topPRs=[%s].",
                 langInstruction,
                 kpis.getWeeklyVolumeKg(),
                 kpis.getWeeklyVolumeDeltaPct(),
                 kpis.getWorkoutsCompleted(),
                 kpis.getWorkoutsTarget(),
-                kpis.getActiveCaloriesKcal(),
-                Math.max(0, weeklySteps),
-                kpis.getCurrentBodyWeightKg(),
-                kpis.getWeightDelta6wKg(),
-                nutrition.getCalories(),
-                nutrition.getTargets().getCalories(),
-                nutrition.getProteinG(),
-                nutrition.getTargets().getProteinG(),
-                nutrition.getWaterMl(),
-                nutrition.getTargets().getWaterMl()
+                muscleSummary,
+                topLiftsSummary,
+                prSummary
         );
 
         return callGeminiCoach(prompt);
