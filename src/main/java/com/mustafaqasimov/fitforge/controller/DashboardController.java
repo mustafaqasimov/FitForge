@@ -1,9 +1,11 @@
 package com.mustafaqasimov.fitforge.controller;
 
+import com.mustafaqasimov.fitforge.dto.response.AiCoachResponse;
 import com.mustafaqasimov.fitforge.dto.response.DashboardSummaryResponse;
 import com.mustafaqasimov.fitforge.dto.response.ErrorResponse;
 import com.mustafaqasimov.fitforge.dto.response.PersonalRecordResponse;
 import com.mustafaqasimov.fitforge.dto.response.WeeklyActivityResponse;
+import com.mustafaqasimov.fitforge.service.interfaces.AiCoachService;
 import com.mustafaqasimov.fitforge.service.interfaces.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +31,7 @@ import java.util.List;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final AiCoachService aiCoachService;
 
     @GetMapping("/dashboard/summary")
     @Operation(summary = "Get dashboard summary", description = "Returns the 4 dashboard KPIs (weekly volume, workouts completed, active calories, body weight) and today's routine.")
@@ -64,5 +67,21 @@ public class DashboardController {
     })
     public ResponseEntity<List<PersonalRecordResponse>> getPersonalRecords(@AuthenticationPrincipal Long userId) {
         return ResponseEntity.ok(dashboardService.getPersonalRecords(userId));
+    }
+
+    @GetMapping("/dashboard/ai-coach")
+    @Operation(summary = "Get AI weekly coach report", description = "Analyzes the athlete's weekly training volume, steps, weight, and nutrition via Gemini AI.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "AI coach report generated"),
+            @ApiResponse(responseCode = "400", description = "AI configuration or quota error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<AiCoachResponse> getAiWeeklyCoach(
+            @AuthenticationPrincipal Long userId,
+            @RequestParam(defaultValue = "0") int weeklySteps,
+            @RequestParam(defaultValue = "az") String language) {
+        return ResponseEntity.ok(aiCoachService.generateWeeklyCoach(userId, weeklySteps, language));
     }
 }
